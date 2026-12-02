@@ -150,7 +150,8 @@ final class GeminiWebSession: NSObject {
         let stamp = ISO8601DateFormatter().string(from: Date())
         var lines = ["# \(stamp)", "# url: \(url?.absoluteString ?? "-")"]
         if let usage {
-            lines.append("# parsed: 当前已用 \(usage.currentUsed)% / 每周已用 \(usage.weeklyUsed)%")
+            lines.append("# parsed: 当前已用 \(usage.currentUsed)% / 每周已用 \(usage.weeklyUsed)%"
+                         + " / reset \(usage.currentReset ?? "-") / \(usage.weeklyReset ?? "-")")
         } else {
             lines.append("# parsed: 失败")
         }

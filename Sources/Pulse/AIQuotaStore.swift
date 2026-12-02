@@ -741,7 +741,8 @@ final class QuotaCollector {
         return nil
     }
 
-    private static func geminiResult(from usage: GeminiUsageReader.Usage) -> QuotaResult {
+    /// 供诊断入口复用：把 AX / 网页读到的原始用量换算成面板使用的额度窗口。
+    static func geminiResult(from usage: GeminiUsageReader.Usage) -> QuotaResult {
         let currentRemaining = min(100, max(0, 100 - usage.currentUsed))
         let weeklyRemaining = min(100, max(0, 100 - usage.weeklyUsed))
         var segments: [QuotaSegment] = [
@@ -766,12 +767,65 @@ final class QuotaCollector {
                            segments: segments)
     }
 
-    /// 把界面上的重置时间（`15:17` / `12月 4日 12:17`）换算成日期。
-    /// AX 取到的文本偶尔会丢掉「日」字（变成 `12月 412:17`），这里一并兼容。
+    /// 把界面上的重置时间换算成日期。支持 AX 中文（`15:17` / `12月 4日 12:17`，
+    /// 偶尔会丢「日」字变成 `12月 412:17`）和网页英文（`Resets at 4:17 PM` /
+    /// `Resets Dec 4 at 12:17 PM`）。网页给的是本地时间，统一按 `Calendar.current` 解释。
     private static func parseGeminiReset(_ text: String?) -> Date? {
-        guard let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+        guard var raw = text?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             return nil
         }
+        raw = raw.replacingOccurrences(of: "：", with: ":")
+
+        // 英文月份换成「N月」，后面复用同一套日期解析。
+        let monthWords: [(String, Int)] = [
+            ("JANUARY", 1), ("FEBRUARY", 2), ("MARCH", 3), ("APRIL", 4),
+            ("MAY", 5), ("JUNE", 6), ("JULY", 7), ("AUGUST", 8),
+            ("SEPTEMBER", 9), ("SEPT", 9), ("OCTOBER", 10),
+            ("NOVEMBER", 11), ("DECEMBER", 12),
+            ("JAN", 1), ("FEB", 2), ("MAR", 3), ("APR", 4), ("JUN", 6),
+            ("JUL", 7), ("AUG", 8), ("OCT", 10), ("NOV", 11), ("DEC", 12)
+        ]
+        for (word, month) in monthWords {
+            let pattern = "\\b\(word)\\.?\\b"
+            guard let regex = try? NSRegularExpression(pattern: pattern,
+                                                        options: .caseInsensitive) else { continue }
+            raw = regex.stringByReplacingMatches(in: raw,
+                                                 range: NSRange(raw.startIndex..., in: raw),
+                                                 withTemplate: "\(month)月")
+        }
+
+        // 12 小时制转 24 小时制：4:17 PM → 16:17，12:17 AM → 0:17，12:17 PM 保持 12:17。
+        if let meridiem = try? NSRegularExpression(pattern: "\\b(\\d{1,2}):(\\d{2})\\s*(AM|PM)\\b",
+                                                   options: .caseInsensitive),
+           let match = meridiem.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
+           match.numberOfRanges >= 4 {
+            func value(at index: Int) -> Int? {
+                let nsRange = match.range(at: index)
+                guard nsRange.location != NSNotFound,
+                      let swiftRange = Range(nsRange, in: raw) else { return nil }
+                return Int(raw[swiftRange])
+            }
+            let markerRange = match.range(at: 3)
+            let marker: String
+            if markerRange.location != NSNotFound, let swiftRange = Range(markerRange, in: raw) {
+                marker = raw[swiftRange].uppercased()
+            } else {
+                marker = ""
+            }
+            if var hour = value(at: 1), let minute = value(at: 2) {
+                if marker == "PM", hour < 12 { hour += 12 }
+                if marker == "AM", hour == 12 { hour = 0 }
+                let whole = match.range(at: 0)
+                if let swiftRange = Range(whole, in: raw) {
+                    raw = raw.replacingCharacters(in: swiftRange,
+                                                  with: "\(hour):\(String(format: "%02d", minute))")
+                }
+            }
+        }
+
+        // 「Dec 4 at 12:17 PM」换月后残留的 at 去掉，让日期正则只需处理数字。
+        raw = raw.replacingOccurrences(of: " at ", with: " ", options: .caseInsensitive)
+
         let calendar = Calendar.current
         let now = Date()
         let year = calendar.component(.year, from: now)
@@ -798,7 +852,12 @@ final class QuotaCollector {
             var components = calendar.dateComponents([.year, .month, .day], from: now)
             components.hour = hour
             components.minute = minute
-            return calendar.date(from: components)
+            guard var date = calendar.date(from: components) else { return nil }
+            // 5 小时窗口的重置点如果今天已经过了，就是明天。
+            if date < now.addingTimeInterval(-60) {
+                date = calendar.date(byAdding: .day, value: 1, to: date) ?? date
+            }
+            return date
         }
 
         // 优先级：带「日」→ 缺「日」→ 纯时间。

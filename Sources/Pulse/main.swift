@@ -29,6 +29,7 @@ struct PulseMain {
                     GeminiWebSession.shared.refresh { usage in
                         if let usage {
                             print("current:", usage.currentUsed, "%", "weekly:", usage.weeklyUsed, "%")
+                            print("reset:", usage.currentReset ?? "-", "/", usage.weeklyReset ?? "-")
                         } else {
                             print("web: 未取到额度")
                         }
@@ -54,6 +55,16 @@ struct PulseMain {
             if let usage = GeminiUsageReader.parse(lines) {
                 print("解析成功: current=\(usage.currentUsed)% weekly=\(usage.weeklyUsed)%")
                 print("reset: \(usage.currentReset ?? "-") / \(usage.weeklyReset ?? "-")")
+                let result = QuotaCollector.geminiResult(from: usage)
+                for segment in result.segments {
+                    let reset = segment.resetAt.map { date -> String in
+                        let formatter = DateFormatter()
+                        formatter.dateFormat = "M/d HH:mm"
+                        return formatter.string(from: date)
+                    } ?? "-"
+                    print("窗口 \(segment.name): 余 \(Int(segment.remainingPercent.rounded()))% "
+                          + "重置 \(reset)")
+                }
             } else {
                 print("解析失败")
             }
@@ -69,6 +80,7 @@ struct PulseMain {
                     GeminiWebSession.shared.refresh { usage in
                         if let usage {
                             print("current:", usage.currentUsed, "%", "weekly:", usage.weeklyUsed, "%")
+                            print("reset:", usage.currentReset ?? "-", "/", usage.weeklyReset ?? "-")
                         } else {
                             print("web: 未取到额度，见 \(GeminiWebSession.probeFileURL.path)")
                         }
@@ -728,8 +740,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             GeminiWebSession.shared.refresh { usage in
                 defer { self.finishGeminiPoll() }
                 guard let usage else { return }
+                // 重置点也要参与比对：额度用尽后回到同一百分比时，时间仍会推进。
                 let changed = previous?.currentUsed != usage.currentUsed
                     || previous?.weeklyUsed != usage.weeklyUsed
+                    || previous?.currentReset != usage.currentReset
+                    || previous?.weeklyReset != usage.weeklyReset
                 if force || changed {
                     // 数值变了先清采集缓存，否则 refresh 会复用旧结果，界面不更新。
                     QuotaCollector.shared.invalidateCache()
