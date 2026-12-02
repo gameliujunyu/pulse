@@ -317,16 +317,17 @@ final class MetricPanelView: NSView {
         Token.signal(worst).setFill()
         NSBezierPath(ovalIn: NSRect(x: pad, y: h - 25, width: 7, height: 7)).fill()
 
-        drawText("PULSE",
-                 rect: NSRect(x: pad + 14, y: h - 28, width: 58, height: 18),
-                 font: .boldSystemFont(ofSize: 11), color: Token.ink, kern: 1.8)
+        let brandText = AppBrand.displayName
+        drawText(brandText,
+                 rect: NSRect(x: pad + 14, y: h - 28, width: 66, height: 18),
+                 font: .boldSystemFont(ofSize: 11), color: Token.ink, kern: 0.4)
 
         // 更新时间跟在标题后面，右侧整块留给刷新 / 设置 / 退出三个图标。
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
         let timeText = snapshot.map { "更新于 " + formatter.string(from: $0.date) } ?? "等待数据"
         drawText(timeText,
-                 rect: NSRect(x: pad + 74, y: h - 26, width: 170, height: 16),
+                 rect: NSRect(x: pad + 84, y: h - 26, width: 160, height: 16),
                  font: .systemFont(ofSize: 9.5), color: Token.inkFaint, alignment: .left)
         drawSeparator(at: h - headerHeight)
 
