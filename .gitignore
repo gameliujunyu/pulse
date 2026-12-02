@@ -1,0 +1,16 @@
+# 构建产物
+.build/
+*.app/
+dist/
+
+# 本地配置与缓存（含登录 cookie，绝不入库）
+*.json
+!Package.swift
+!.swiftpm/
+
+# 系统文件
+.DS_Store
+*.swp
+
+# 诊断输出
+*.log
