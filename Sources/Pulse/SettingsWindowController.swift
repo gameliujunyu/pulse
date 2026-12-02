@@ -261,7 +261,7 @@ final class SettingsWindowController: NSWindowController {
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered, defer: false
         )
-        window.title = "Pulse · 设置"
+        window.title = "\(AppBrand.displayName) · 设置"
         window.center()
         window.isReleasedWhenClosed = false
         super.init(window: window)
@@ -377,8 +377,8 @@ final class SettingsWindowController: NSWindowController {
         sidebar.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
         content.addSubview(sidebar)
 
-        let brand = NSTextField(labelWithString: "PULSE")
-        brand.frame = NSRect(x: 18, y: windowHeight - 44, width: 120, height: 24)
+        let brand = NSTextField(labelWithString: AppBrand.displayName)
+        brand.frame = NSRect(x: 18, y: windowHeight - 44, width: 130, height: 24)
         brand.font = .boldSystemFont(ofSize: 15)
         brand.textColor = .labelColor
         sidebar.addSubview(brand)
@@ -446,7 +446,7 @@ final class SettingsWindowController: NSWindowController {
 
         sectionTitle("配置文件", y: windowHeight - 186, in: page)
         let configHint = NSTextField(labelWithString:
-            "高级用户可直接编辑配置文件，保存后重启 Pulse 生效。")
+            "高级用户可直接编辑配置文件，保存后重启应用生效。")
         configHint.frame = NSRect(x: pad, y: windowHeight - 212,
                                   width: windowWidth - sidebarWidth - 2 * pad - 150, height: 18)
         configHint.font = .systemFont(ofSize: 11.5)
@@ -484,7 +484,7 @@ final class SettingsWindowController: NSWindowController {
         page.addSubview(title)
 
         let intro = NSTextField(wrappingLabelWithString:
-            "所有 AI 一屏展示。额度由 Pulse 自动调用本地 CLI 获取，无需手动填写；「当前」决定菜单栏主显示。")
+            "所有 AI 一屏展示。额度自动调用本地 CLI 获取，无需手动填写；「当前」决定菜单栏主显示。")
         intro.frame = NSRect(x: pad, y: windowHeight - 92,
                              width: cardWidth, height: 36)
         intro.font = .systemFont(ofSize: 11.5)
@@ -589,8 +589,8 @@ final class SettingsWindowController: NSWindowController {
                 let button = self.workBuddyWebLoginButton
                 button?.title = loggedIn ? "已登录" : "登录网页版"
                 button?.toolTip = loggedIn
-                    ? "网页版已登录，Pulse 会自己读取额度；点一下可重新登录"
-                    : "用 WorkBuddy 账号登录一次，之后 Pulse 自己读额度"
+                    ? "网页版已登录，应用会自己读取额度；点一下可重新登录"
+                    : "用 WorkBuddy 账号登录一次，之后自动读取额度"
             }
         }
     }
@@ -610,8 +610,8 @@ final class SettingsWindowController: NSWindowController {
                 let button = self.geminiWebLoginButton
                 button?.title = loggedIn ? "已登录" : "登录网页版"
                 button?.toolTip = loggedIn
-                    ? "网页版已登录，Pulse 会自己读取额度；点一下可重新登录"
-                    : "用 Google 账号登录一次，之后 Pulse 自己读额度，不再需要辅助功能"
+                    ? "网页版已登录，应用会自己读取额度；点一下可重新登录"
+                    : "用 Google 账号登录一次，之后自动读取额度，不再需要辅助功能"
             }
         }
     }
@@ -1043,7 +1043,7 @@ final class SettingsWindowController: NSWindowController {
         let page = NSView()
         aboutView = page
 
-        let title = NSTextField(labelWithString: "Pulse")
+        let title = NSTextField(labelWithString: AppBrand.displayName)
         title.frame = NSRect(x: pad, y: windowHeight - 88, width: 300, height: 40)
         title.font = .systemFont(ofSize: 30, weight: .bold)
         page.addSubview(title)
@@ -1061,7 +1061,7 @@ final class SettingsWindowController: NSWindowController {
         page.addSubview(rule)
 
         let body = NSTextField(wrappingLabelWithString:
-            "Pulse 在菜单栏集中显示 Codex、Antigravity 与 Gemini 的剩余额度。\n\n"
+            "\(AppBrand.displayName) 在菜单栏集中显示 Codex、Antigravity 与 Gemini 的剩余额度。\n\n"
             + "数据来自本机已登录的命令行工具与 Gemini CLI，不会上传额度信息。"
             + "可在「设置」中选择要监控的服务、调整刷新间隔；在「额度展示」中为每个 AI 自定义展示项；"
             + "在「悬浮窗」中配置常驻窗口、磁吸与样式。")

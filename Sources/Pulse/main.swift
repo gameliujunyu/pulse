@@ -508,9 +508,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.toolTip = "Pulse · AI 额度监测"
+        statusItem.button?.toolTip = "\(AppBrand.displayName) · AI 额度监测"
         // 先占住位置，避免采集完成前状态项宽度为 0、在菜单栏上看不见。
-        statusItem.button?.title = "Pulse"
+        statusItem.button?.title = AppBrand.displayName
 
         panel.refreshInterval = interval
         panel.progressStyle = menuProgressStyle
@@ -884,10 +884,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     ? "\(Int(min(100, percent).rounded()))%" : "—"
             }
             statusItem.button?.title = text
-            statusItem.button?.toolTip = "Pulse · \(shown.provider.name) 余量 \(balance ?? text)"
+            statusItem.button?.toolTip = "\(AppBrand.displayName) · \(shown.provider.name) 余量 \(balance ?? text)"
         } else {
-            statusItem.button?.title = "Pulse"
-            statusItem.button?.toolTip = "Pulse · AI 额度监测"
+            statusItem.button?.title = AppBrand.displayName
+            statusItem.button?.toolTip = "\(AppBrand.displayName) · AI 额度监测"
         }
     }
 

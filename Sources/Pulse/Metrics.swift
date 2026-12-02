@@ -3,6 +3,12 @@ import Darwin
 import IOKit
 import IOKit.ps
 
+/// 用户可见的软件名称。内部标识（bundle id、配置目录、target 名）保持 Pulse 不变，
+/// 以免破坏已有配置与会话的兼容性。
+enum AppBrand {
+    static let displayName = "用量监控"
+}
+
 // MARK: - Models
 
 struct CPUInfo {

@@ -1,6 +1,6 @@
-# Pulse
+# 用量监控（Pulse）
 
-macOS 菜单栏 AI 额度监控工具。把 Codex、Antigravity、Gemini、WorkBuddy 的剩余额度收进一个小巧的菜单栏图标，悬停即可看明细，支持悬浮窗与多种进度样式。
+macOS 菜单栏 AI 额度监控工具。应用显示名称为「用量监控」，内部文件名仍为 `Pulse.app`（bundle id 与配置目录保持不变，以兼容已有配置）。把 Codex、Antigravity、Gemini、WorkBuddy 的剩余额度收进一个小巧的菜单栏图标，悬停即可看明细，支持悬浮窗与多种进度样式。
 
 ## 功能
 
@@ -32,10 +32,10 @@ macOS 菜单栏 AI 额度监控工具。把 Codex、Antigravity、Gemini、WorkB
 
 ### 首次打开（重要）
 
-Pulse 未使用 Apple 开发者证书签名，macOS 会提示「无法打开，因为来自身份不明的开发者」。任选一种方式：
+应用未使用 Apple 开发者证书签名，macOS 会提示「无法打开，因为来自身份不明的开发者」。任选一种方式：
 
 **方式 A — 右键打开（最简单）**
-在 Applications 里右键点击 Pulse → 选「打开」→ 弹窗里再点「打开」。之后即可正常双击启动。
+在 Applications 里右键点击「用量监控」（Pulse.app）→ 选「打开」→ 弹窗里再点「打开」。之后即可正常双击启动。
 
 **方式 B — 终端移除隔离属性**
 
@@ -45,11 +45,11 @@ open /Applications/Pulse.app
 ```
 
 **方式 C — 系统设置**
-双击被拦截后，打开「系统设置 → 隐私与安全性」，在底部找到被阻止的 Pulse，点「仍要打开」。
+双击被拦截后，打开「系统设置 → 隐私与安全性」，在底部找到被阻止的「用量监控」，点「仍要打开」。
 
 ## 使用
 
-启动后菜单栏出现 Pulse 图标（LSUIElement 应用，不占 Dock）。点击图标展开面板。
+启动后菜单栏出现「用量监控」图标（LSUIElement 应用，不占 Dock）。点击图标展开面板。
 
 ### Gemini / WorkBuddy 登录
 
@@ -60,7 +60,7 @@ open /Applications/Pulse.app
 3. 对 Gemini / WorkBuddy 点「登录网页版」，在弹窗里登录。
 4. 看到额度出现即完成。会话保存在本机，之后每 10 分钟自动读取，**无需重复登录**。
 
-Gemini 也可保持 Gemini.app 的用量页打开，Pulse 会被动读取界面文字。
+Gemini 也可保持 Gemini.app 的用量页打开，应用会被动读取界面文字。
 
 ### 配置存储
 
@@ -71,7 +71,7 @@ Gemini 也可保持 Gemini.app 的用量页打开，Pulse 会被动读取界面�
 - `floating.json` — 悬浮窗配置
 - `workbuddy-session.json` / `gemini-*` — 网页会话凭证（仅本机）
 
-Pulse **不读取浏览器 cookie**，不使用登录凭据提取工具。网页会话由 Pulse 自己的 WKWebView 托管，登录后才产生，只用于读取额度页面。
+应用 **不读取浏览器 cookie**，不使用登录凭据提取工具。网页会话由应用自己的 WKWebView 托管，登录后才产生，只用于读取额度页面。
 
 ## 从源码构建
 

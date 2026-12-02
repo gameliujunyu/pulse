@@ -16,7 +16,7 @@ final class MetricPanelView: NSView {
     var onRefresh: (() -> Void)?
     /// 右上角齿轮：打开设置。
     var onSettings: (() -> Void)?
-    /// 右上角电源：退出 Pulse。
+    /// 右上角电源：退出应用。
     var onQuit: (() -> Void)?
     /// 悬浮窗模式下由宿主卡片负责背景，面板自身不重复绘制。
     var drawsBackground: Bool = true {
@@ -62,7 +62,7 @@ final class MetricPanelView: NSView {
                                                        tip: "设置",
                                                        action: #selector(settingsTapped))
     private lazy var quitButton = makeHeaderButton(symbol: "power",
-                                                   tip: "退出 Pulse",
+                                                   tip: "退出 \(AppBrand.displayName)",
                                                    action: #selector(quitTapped))
 
     private func makeHeaderButton(symbol: String, tip: String, action: Selector) -> NSButton {

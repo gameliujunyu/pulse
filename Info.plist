@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Pulse</string>
+    <string>用量监控</string>
     <key>CFBundleDisplayName</key>
-    <string>Pulse</string>
+    <string>用量监控</string>
     <key>CFBundleIdentifier</key>
     <string>local.workbuddy.pulse</string>
     <key>CFBundleExecutable</key>
