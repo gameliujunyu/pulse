@@ -476,7 +476,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return controller
     }()
     private var timer: Timer?
-    private var interval: TimeInterval = 3
+    /// 刷新间隔：设置页保存后重启仍记住。非法值回退到 3 秒。
+    private static let allowedIntervals: [TimeInterval] = [2, 3, 5, 10, 30]
+    private var interval: TimeInterval = {
+        let saved = UserDefaults.standard.double(forKey: "pulse.refreshInterval")
+        return allowedIntervals.contains(where: { abs($0 - saved) < 0.01 }) ? saved : 3
+    }()
     private var snapshot = Snapshot()
     private var collecting = false
     /// 采集进行中又收到刷新请求时记一笔，采集完成后立刻补刷，避免登录/手动刷新被吞掉。
@@ -487,6 +492,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastGeminiSignature: String?
     private var workBuddyWebTimer: Timer?
     private var lastWorkBuddySignature: String?
+    /// 单次网页读取约 2.5 秒，刷新间隔最小时会重叠。用标志串行化，
+    /// force 请求（登录/手动）排队等当前读取结束后补跑，避免会话请求互相覆盖。
+    private var geminiWebPolling = false
+    private var geminiWebPendingForce = false
+    private var workBuddyWebPolling = false
+    private var workBuddyWebPendingForce = false
     private var settings: SettingsWindowController?
     private lazy var floating: FloatingWindowController = FloatingWindowController { [weak self] in
         QuotaCollector.shared.invalidateCache()
@@ -687,26 +698,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RunLoop.main.add(geminiWatcher!, forMode: .common)
     }
 
-    /// 网页会话每 10 分钟读一次用量。额度按 5 小时 / 每周结算，这个频率足够，
-    /// 而且只在 Pulse 自己的隐藏 webview 里加载页面，不会开窗、不抢焦点。
+    /// 网页会话读取频率跟随设置的「自动刷新间隔」（2/3/5/10/30 秒）。
+    /// 只在 Pulse 自己的隐藏 webview 里加载页面，不会开窗、不抢焦点。
     private func startGeminiWebWatcher() {
         geminiWebTimer?.invalidate()
-        geminiWebTimer = Timer.scheduledTimer(withTimeInterval: 10 * 60, repeats: true) { [weak self] _ in
+        geminiWebTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             self?.pollGeminiWeb(force: false)
         }
         RunLoop.main.add(geminiWebTimer!, forMode: .common)
         // 启动后先读一次，让数字尽快可用。
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(interval, 8)) { [weak self] in
             self?.pollGeminiWeb(force: false)
         }
     }
 
     /// `force` 为真时忽略「数值没变」的判断，用于刚登录完的即时同步。
     private func pollGeminiWeb(force: Bool) {
+        // 上次读取还没结束：定时 tick 直接跳过；force 请求排队等结束后补跑，
+        // 避免并发刷新同一个 webview 导致会话请求互相覆盖。
+        if geminiWebPolling {
+            if force { geminiWebPendingForce = true }
+            return
+        }
+        geminiWebPolling = true
         GeminiWebSession.shared.hasSession { [weak self] loggedIn in
-            guard let self, loggedIn else { return }
+            guard let self else { return }
+            guard loggedIn else { self.finishGeminiPoll(); return }
             let previous = GeminiWebSession.shared.cachedUsage(maxAge: 24 * 60 * 60)
             GeminiWebSession.shared.refresh { usage in
+                defer { self.finishGeminiPoll() }
                 guard let usage else { return }
                 let changed = previous?.currentUsed != usage.currentUsed
                     || previous?.weeklyUsed != usage.weeklyUsed
@@ -719,22 +739,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// WorkBuddy 网页会话每 10 分钟读一次额度，全程静默，不弹窗不抢焦点。
+    private func finishGeminiPoll() {
+        geminiWebPolling = false
+        if geminiWebPendingForce {
+            geminiWebPendingForce = false
+            DispatchQueue.main.async { [weak self] in self?.pollGeminiWeb(force: true) }
+        }
+    }
+
+    /// WorkBuddy 网页会话读取频率同样跟随设置的「自动刷新间隔」，全程静默。
     private func startWorkBuddyWebWatcher() {
         workBuddyWebTimer?.invalidate()
-        workBuddyWebTimer = Timer.scheduledTimer(withTimeInterval: 10 * 60, repeats: true) { [weak self] _ in
+        workBuddyWebTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             self?.pollWorkBuddyWeb(force: false)
         }
         RunLoop.main.add(workBuddyWebTimer!, forMode: .common)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(interval, 10)) { [weak self] in
             self?.pollWorkBuddyWeb(force: false)
         }
     }
 
     private func pollWorkBuddyWeb(force: Bool) {
+        if workBuddyWebPolling {
+            if force { workBuddyWebPendingForce = true }
+            return
+        }
+        workBuddyWebPolling = true
         WorkBuddyWebSession.shared.hasSession { [weak self] loggedIn in
-            guard let self, loggedIn else { return }
+            guard let self else { return }
+            guard loggedIn else { self.finishWorkBuddyPoll(); return }
             WorkBuddyWebSession.shared.refresh { segments, _ in
+                defer { self.finishWorkBuddyPoll() }
                 guard let segments else { return }
                 // 用积分余额而不是百分比做指纹：2594 与 2596 都是 67%，
                 // 只看百分比会漏掉真实变化，界面就一直停在旧快照。
@@ -749,6 +784,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 QuotaCollector.shared.invalidateCache()
                 DispatchQueue.main.async { self.refresh() }
             }
+        }
+    }
+
+    private func finishWorkBuddyPoll() {
+        workBuddyWebPolling = false
+        if workBuddyWebPendingForce {
+            workBuddyWebPendingForce = false
+            DispatchQueue.main.async { [weak self] in self?.pollWorkBuddyWeb(force: true) }
         }
     }
 
@@ -768,6 +811,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.activate(changes.activeProviderID)
         }
         interval = changes.refreshInterval
+        UserDefaults.standard.set(interval, forKey: "pulse.refreshInterval")
         panel.refreshInterval = interval
         let style = progressStore.save(changes.progressStyle)
         panel.progressStyle = menuProgressStyle
@@ -775,6 +819,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         floatingStore.save(changes.floating)
         floating.apply(changes.floating)
         scheduleTimer()
+        // Gemini / WorkBuddy 网页读取跟随同一刷新间隔，改设置后立即按新频率跑。
+        startGeminiWebWatcher()
+        startWorkBuddyWebWatcher()
         buildMenu()
         updateStatusTitle()
         refresh()
