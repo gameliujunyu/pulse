@@ -9,9 +9,6 @@ let package = Package(
             name: "Pulse",
             resources: [
                 .process("Resources")
-            ],
-            linkerSettings: [
-                .linkedFramework("IOKit")
             ]
         )
     ]
